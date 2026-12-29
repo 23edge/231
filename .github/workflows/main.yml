@@ -1,0 +1,31 @@
+name: Build mod
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '8'
+      - name: Build with Forge MDK
+        run: |
+          # Newest uploaded PearlAim*.zip, whatever its exact name is
+          zip=$(for f in PearlAim*.zip; do [ -f "$f" ] && echo "$(git log -1 --format=%ct -- "$f") $f"; done | sort -n | tail -n1 | cut -d' ' -f2-)
+          if [ -z "$zip" ]; then echo "::error::No PearlAim*.zip in the repository root"; ls -la; exit 1; fi
+          echo "Using $zip"
+          curl -fL -o mdk.zip https://maven.minecraftforge.net/net/minecraftforge/forge/1.12.2-14.23.5.2860/forge-1.12.2-14.23.5.2860-mdk.zip
+          unzip -q mdk.zip -d mdk
+          rm -rf mdk/src
+          unzip -q "$zip" -d mdk
+          cd mdk
+          sed -i "s/archivesBaseName = .*/archivesBaseName = 'PearlAim'/" build.gradle
+          chmod +x gradlew
+          ./gradlew build --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PearlAim
+          path: mdk/build/libs/*.jar
